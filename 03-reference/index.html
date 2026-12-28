@@ -88,13 +88,13 @@ const status=m=>document.getElementById('status').textContent=m;
 document.getElementById('play').onclick=play;
 for(const id of ['to','from','theme'])document.getElementById(id).oninput=()=>draw(1);
 document.getElementById('png').onclick=()=>{draw(1);const a=document.createElement('a');
- a.download='holiday-card.png';a.href=cv.toDataURL('image/png');a.click();status('PNG 已下载。')};
+ const nm=(document.getElementById('to').value.trim()||'朋友').replace(/[^\w\u4e00-\u9fa5-]/g,'');a.download='holiday-card-'+document.getElementById('theme').value+'-'+nm+'.png';a.href=cv.toDataURL('image/png');a.click();status('PNG 已下载。')};
 document.getElementById('webm').onclick=()=>{
  if(!window.MediaRecorder||!cv.captureStream){status('当前浏览器不支持 MediaRecorder 导出，请用 Chrome/Edge。');return}
  const btn=document.getElementById('webm');btn.disabled=true;
  const rec=new MediaRecorder(cv.captureStream(30),{mimeType:'video/webm'}),chunks=[];
  rec.ondataavailable=e=>chunks.push(e.data);
- rec.onstop=()=>{const a=document.createElement('a');a.download='holiday-card.webm';
+ rec.onstop=()=>{const a=document.createElement('a');const nm=(document.getElementById('to').value.trim()||'朋友').replace(/[^\w\u4e00-\u9fa5-]/g,'');a.download='holiday-card-'+document.getElementById('theme').value+'-'+nm+'.webm';
   a.href=URL.createObjectURL(new Blob(chunks,{type:'video/webm'}));a.click();
   btn.disabled=false;status('WebM 视频已导出（6 秒，1280×720）。')};
  rec.start();play();setTimeout(()=>rec.stop(),DUR+150);status('录制导出中…请勿切换标签页。')};
