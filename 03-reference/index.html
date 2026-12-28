@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>节日贺卡 · 代码生成动画</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,"PingFang SC","Microsoft YaHei",sans-serif;background:#10131f;color:#eef1ff;display:flex;flex-direction:column;align-items:center;gap:14px;padding:20px}
+h1{font-size:20px;margin:0;font-weight:600;letter-spacing:.08em}
+canvas{width:min(92vw,720px);aspect-ratio:16/9;border-radius:16px;box-shadow:0 18px 50px rgba(0,0,0,.5);background:#1b2340}
+.panel{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center;max-width:760px}
+label{font-size:13px;color:#b9c2e8}input,select,button{font:inherit;font-size:14px;border-radius:9px;border:1px solid #39436e;background:#1c2242;color:#eef1ff;padding:8px 12px}
+button{cursor:pointer;background:#2b3a7a}button:hover{background:#35499c}button:disabled{opacity:.5;cursor:wait}
+#status{font-size:13px;color:#9fb0e8;min-height:18px}
+</style></head><body>
+<h1>节日贺卡 · 代码生成动画</h1>
+<canvas id="card" width="1280" height="720" aria-label="节日贺卡动画画布"></canvas>
+<div class="panel">
+ <label>收件人 <input id="to" value="小明" maxlength="12" size="8"></label>
+ <label>寄件人 <input id="from" value="小红" maxlength="12" size="8"></label>
+ <label>主题 <select id="theme">
+  <option value="newyear">新年 · 红金</option>
+  <option value="winter">冬日 · 蓝白</option>
+  <option value="spring">春日 · 粉绿</option>
+ </select></label>
+ <button id="play">▶ 播放动画</button>
+ <button id="png">下载 PNG</button>
+ <button id="webm">导出 WebM 视频</button>
+</div>
+<div id="status">就绪：点击播放，或导出 6 秒 WebM 视频。</div>
+<script>
+"use strict";
+const cv=document.getElementById('card'),ctx=cv.getContext('2d');
+const W=1280,H=720,DUR=6000;
+const THEMES={
+ newyear:{bg:['#5c0f16','#8f1d22','#c0392b'],accent:'#f6c453',soft:'#ffe9b8',particle:'#ffd98a',title:'新年快乐',sub:'愿新岁平安顺遂，万事皆可期待'},
+ winter:{bg:['#0d1b3e','#173a6b','#2b5ea7'],accent:'#bfe3ff',soft:'#ffffff',particle:'#ffffff',title:'冬日安好',sub:'愿寒冬有暖意，远方有回音'},
+ spring:{bg:['#173d2c','#256b4a','#3f9d6c'],accent:'#ffc7d6',soft:'#fff3f6',particle:'#ffd9e4',title:'春日愉快',sub:'愿春风有信，花开有期'}};
+// deterministic pseudo-random so every render is reproducible
+let seed=20261228;const rnd=()=>{seed=(seed*1103515245+12345)%2147483648;return seed/2147483648};
+const stars=Array.from({length:140},()=>({x:rnd()*W,y:rnd()*H,r:.8+rnd()*2.2,p:rnd()*6.28}));
+const flakes=Array.from({length:110},()=>({x:rnd()*W,y:rnd()*H,r:1.5+rnd()*3.5,s:22+rnd()*46,ph:rnd()*6.28}));
+const lanterns=Array.from({length:7},(_,i)=>({x:130+i*170,y:86+((i%2)*34),ph:i*.9}));
+const ease=t=>1-Math.pow(1-t,3),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function rr(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r)}
+function draw(t){ // t: 0..1 progress of the 6s timeline
+ const th=THEMES[document.getElementById('theme').value];
+ const to=document.getElementById('to').value.trim()||'朋友';
+ const from=document.getElementById('from').value.trim()||'我';
+ const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,th.bg[0]);g.addColorStop(.55,th.bg[1]);g.addColorStop(1,th.bg[2]);
+ ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+ // twinkling stars
+ for(const s of stars){ctx.globalAlpha=.35+.65*Math.abs(Math.sin(t*9+s.p));ctx.fillStyle=th.soft;ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,6.29);ctx.fill()}
+ ctx.globalAlpha=1;
+ // falling particles (snow / petals / sparks by theme colour)
+ ctx.fillStyle=th.particle;
+ for(const f of flakes){const y=(f.y+t*DUR/1000*f.s)%H,x=f.x+Math.sin(t*6+f.ph)*18;ctx.globalAlpha=.55;ctx.beginPath();ctx.arc(x,y,f.r,0,6.29);ctx.fill()}
+ ctx.globalAlpha=1;
+ // swinging lanterns drop in during first 25%
+ const drop=ease(clamp(t/.25,0,1));
+ for(const L of lanterns){const sway=Math.sin(t*7+L.ph)*10,y=-70+drop*(L.y+70);
+  ctx.strokeStyle=th.accent;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(L.x,0);ctx.lineTo(L.x+sway,y-34);ctx.stroke();
+  ctx.fillStyle=th.accent;ctx.beginPath();ctx.ellipse(L.x+sway,y,30,36,0,0,6.29);ctx.fill();
+  ctx.fillStyle=th.bg[1];ctx.font='bold 26px serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('福',L.x+sway,y+1)}
+ // card panel scales/fades in 15%..45%
+ const pin=ease(clamp((t-.15)/.3,0,1)),pw=760*pin,ph=400*pin;
+ if(pin>0){ctx.globalAlpha=pin;rr(W/2-pw/2,H/2-ph/2+26,pw,ph,26);ctx.fillStyle='rgba(255,255,255,.94)';ctx.fill();
+  ctx.strokeStyle=th.accent;ctx.lineWidth=4;rr(W/2-pw/2+14,H/2-ph/2+40,pw-28,ph-28,18);ctx.stroke();ctx.globalAlpha=1}
+ // texts fade/slide in sequence
+ const lines=[['亲爱的 '+to+'：',30,th.bg[1],.35,-118],
+              [th.title,86,th.bg[2],.45,-34],
+              [th.sub,30,'#444',.62,44],
+              ['—— '+from,28,th.bg[1],.74,112]];
+ ctx.textAlign='center';ctx.textBaseline='middle';
+ for(const [txt,size,color,start,dy] of lines){const a=ease(clamp((t-start)/.16,0,1));if(a<=0)continue;
+  ctx.globalAlpha=a;ctx.fillStyle=color;ctx.font=(size>50?'bold ':'')+size+'px "PingFang SC","Microsoft YaHei",serif';
+  ctx.fillText(txt,W/2,H/2+26+dy+(1-a)*26)}
+ ctx.globalAlpha=1;
+ // finale burst 85%..100%
+ if(t>.85){const bt=(t-.85)/.15;for(let i=0;i<70;i++){const ang=i/70*6.29,rad=bt*(180+(i%5)*46);
+  ctx.globalAlpha=1-bt;ctx.fillStyle=i%2?th.accent:th.soft;ctx.beginPath();
+  ctx.arc(W/2+Math.cos(ang)*rad,H/2+Math.sin(ang)*rad*.62,4,0,6.29);ctx.fill()}ctx.globalAlpha=1}
+}
+let raf=null,startAt=0;
+function play(){cancelAnimationFrame(raf);startAt=performance.now();
+ const step=now=>{const t=clamp((now-startAt)/DUR,0,1);draw(t);
+  if(t<1)raf=requestAnimationFrame(step);else status('播放完成。')};
+ raf=requestAnimationFrame(step);status('播放中…（6 秒）')}
+const status=m=>document.getElementById('status').textContent=m;
+document.getElementById('play').onclick=play;
+for(const id of ['to','from','theme'])document.getElementById(id).oninput=()=>draw(1);
+document.getElementById('png').onclick=()=>{draw(1);const a=document.createElement('a');
+ a.download='holiday-card.png';a.href=cv.toDataURL('image/png');a.click();status('PNG 已下载。')};
+document.getElementById('webm').onclick=()=>{
+ if(!window.MediaRecorder||!cv.captureStream){status('当前浏览器不支持 MediaRecorder 导出，请用 Chrome/Edge。');return}
+ const btn=document.getElementById('webm');btn.disabled=true;
+ const rec=new MediaRecorder(cv.captureStream(30),{mimeType:'video/webm'}),chunks=[];
+ rec.ondataavailable=e=>chunks.push(e.data);
+ rec.onstop=()=>{const a=document.createElement('a');a.download='holiday-card.webm';
+  a.href=URL.createObjectURL(new Blob(chunks,{type:'video/webm'}));a.click();
+  btn.disabled=false;status('WebM 视频已导出（6 秒，1280×720）。')};
+ rec.start();play();setTimeout(()=>rec.stop(),DUR+150);status('录制导出中…请勿切换标签页。')};
+draw(1);
+</script></body></html>
